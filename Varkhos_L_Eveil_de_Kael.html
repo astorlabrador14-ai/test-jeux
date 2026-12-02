@@ -15,7 +15,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#120b07;font-family:
 canvas#gl{display:block;position:fixed;inset:0}
 #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
   background:radial-gradient(ellipse at center,transparent 55%,rgba(10,4,2,.42) 100%)}
-#fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity 1.4s ease;z-index:60}
+#fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity 1.4s ease;z-index:45}
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
@@ -193,6 +193,25 @@ canvas#gl{display:block;position:fixed;inset:0}
    L'ENFANT DE VARKHOS — L'Éveil de Käel
    Aventure 3D en un fichier · Three.js r128 · procédural intégral
    ===================================================================== */
+
+/* ---------------- DIAGNOSTIC DE DÉMARRAGE ---------------- */
+window.__booted=false;
+function showBootError(html){
+  try{
+    if(window.__bootErr) return; window.__bootErr=true;
+    const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:999;background:#160d07;display:flex;align-items:center;justify-content:center;padding:22px';
+    const c=document.createElement('div');
+    c.style.cssText='max-width:580px;border:1px solid #c05b4a;border-radius:12px;padding:24px 26px;background:linear-gradient(160deg,#2a1c11,#1a0f08);font:14px/1.65 "Segoe UI",sans-serif;color:#efe3c8;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+    c.innerHTML='<b style="color:#e8cf9a;font-size:16px">Le jeu n\'a pas pu démarrer</b><br><br>'+html+'<br><br><span style="color:#c9a35a">Corrige la cause puis recharge la page (F5).</span>';
+    d.appendChild(c); document.body.appendChild(d);
+  }catch(e){}
+}
+window.addEventListener('error', e=>{ if(!window.__booted && !window.__bootErr) showBootError('Erreur JavaScript : '+(e&&e.message?e.message:'inconnue')); });
+if(!window.THREE){
+  showBootError("Le moteur 3D <b>Three.js</b> n'a pas pu être chargé depuis <b>cdnjs.cloudflare.com</b>.<br><br>• Vérifie que ton ordinateur est <b>connecté à internet</b> (le jeu en a besoin au lancement).<br>• Si tu utilises un <b>bloqueur de publicités</b>, un antivirus ou un réseau d'entreprise/scolaire, il bloque peut-être ce site : désactive-le pour ce fichier.<br>• Puis recharge la page.");
+  throw new Error('THREE non chargé (CDN inaccessible)');
+}
 
 /* ---------------- ÉTAT & SAUVEGARDE ---------------- */
 const SAVE_KEY = 'varkhos_kael_save_v1';
@@ -518,7 +537,13 @@ const AU = {
 
 /* ---------------- RENDU / SCÈNE ---------------- */
 const canvas=$('gl');
-const renderer=new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+}catch(e){
+  showBootError("Ton navigateur n'a pas pu initialiser <b>WebGL</b> (l'accélération 3D).<br><br>• Utilise un navigateur récent (Chrome, Edge ou Firefox).<br>• Vérifie que l'<b>accélération matérielle</b> est activée dans les réglages du navigateur.<br>• Sur un ordinateur professionnel/scolaire, WebGL est parfois désactivé.");
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled=true;
@@ -3060,7 +3085,7 @@ function boot(withSave){
   $('hud').style.display='block';
   updateQuestHud(); updateHUD(1);
   setupMobile();
-  booted=true;
+  booted=true; window.__booted=true;
   $('fade').style.opacity=0;
 }
 function beginGame(){
