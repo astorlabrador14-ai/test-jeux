@@ -606,6 +606,12 @@ function camBlocked(x,z,y){
     const dx=x-c.x, dz=z-c.z;
     if(dx*dx+dz*dz < c.r*c.r) return true;
   }
+  for(let i=0;i<OBB.length;i++){ const o=OBB[i];
+    if(y<o.y0 || y>o.y1) continue;
+    const dx=x-o.cx, dz=z-o.cz;
+    const lx=dx*o.cos+dz*o.sin, lz=-dx*o.sin+dz*o.cos;
+    if(Math.abs(lx)<o.hx && Math.abs(lz)<o.hz) return true;
+  }
   for(let i=0;i<DYN.length;i++){ const d=DYN[i];
     if(!d.active || y<d.y0 || y>d.y1) continue;
     if(Math.abs(x-d.cx)<d.hx && Math.abs(z-d.cz)<d.hz) return true;
@@ -818,96 +824,131 @@ function buildTerrain(){
   addW(76, 80, -176.8, 40, -2, 8);
   addW(-80, 80, 36, 40, -2, 8);
   addW(-80, 80, -180.8, -176.8, -2, 8);
-  /* enceinte du temple (surface) : seul passage = entrée ensablée */
+  /* enceinte du temple (surface) : seul passage = entrée ensablée (x 53.6..62.4) */
   addW(38, 42, -176.8, -37, -1.5, 6);
   addW(74, 78, -176.8, -37, -1.5, 6);
-  addW(42, 74, -37.4, -36.6, -1.5, 6);
+  addW(42, 53.6, -37.4, -36.6, -1.5, 6);
+  addW(62.4, 74, -37.4, -36.6, -1.5, 6);
   addW(42, 53.6, -40.8, -40, -1.5, 6);
   addW(62.4, 74, -40.8, -40, -1.5, 6);
   addW(42, 74, -177.2, -176.4, -1.5, 6);
   addW(42, 74, -177.2, -176.4, -13, -4);
 }
 
-/* ---------- MAISON DE KÄEL (épave de navette) ---------- */
+/* ---------- MAISON DE KÄEL (épave de navette, refuge organisé) ---------- */
 let moundParts=[], sandPileMesh=null, wreckfixMesh=null, homeLamp=null;
 function buildHome(){
   const g=new THREE.Group(); scene.add(g);
-  /* coque éventrée, inclinée : nez au sud (z-), porte au nord (z+ sur x=0) */
-  const hullMat=MAT.rust1;
-  /* flanc gauche (ouest) */
-  const wl=box(.5,3.4,5.4,hullMat,-2.3,1.2,5,true); wl.rotation.z=.06; g.add(wl);
-  /* flanc droit (est), éventré vers le haut */
-  const wr=box(.5,2.6,5.4,MAT.rust2,2.3,1.0,5,true); wr.rotation.z=-.1; g.add(wr);
-  /* tranchée de coque supérieure effondrée côté est */
-  const roofP=box(2.2,.3,4.8,MAT.plate,-1.1,3.1,5,true); roofP.rotation.z=.12; g.add(roofP);
-  const roofP2=box(1.4,.25,2.2,MAT.rust3,1.4,2.9,3.6,true); roofP2.rotation.set(.2,0,-.3); g.add(roofP2);
-  /* nez de vaisseau à l'arrière (z+), reconnaissable */
+  /* --- COQUE : parois pleines et fixes. Nez au sud (z+), porte au nord (z=2.4) --- */
+  const wl=box(.4,3.4,5.8,MAT.rust1,-2.25,1.3,5.2,true); wl.rotation.z=.045; g.add(wl);
+  g.add(box(.46,.32,5.8,MAT.plate,-2.22,.22,5.2));
+  const wr=box(.4,3.2,5.8,MAT.rust2,2.25,1.2,5.2,true); wr.rotation.z=-.05; g.add(wr);
+  g.add(box(.46,.32,5.8,MAT.plate,2.22,.22,5.2));
+  /* cloison arrière pleine (fond du refuge) */
+  g.add(box(4.5,3.2,.4,MAT.rust3,0,1.2,7.7,true));
+  /* face avant : deux panneaux + linteau, seule ouverture = porte nord */
+  g.add(box(1.35,3.2,.5,MAT.rust3,-1.6,1.2,2.4,true));
+  g.add(box(1.35,3.2,.5,MAT.rust3,1.6,1.2,2.4,true));
+  g.add(box(2.4,.6,.5,MAT.rust2,0,2.9,2.4,true));
+  /* encadrement de porte */
+  g.add(box(.14,2.7,.62,MAT.wood,-.95,1.35,2.4,true));
+  g.add(box(.14,2.7,.62,MAT.wood,.95,1.35,2.4,true));
+  /* toit : deux panneaux jointifs + faîtière */
+  const roofA=box(2.5,.24,5.8,MAT.plate,-1.05,3.35,5.2,true); roofA.rotation.z=.10; g.add(roofA);
+  const roofB=box(2.1,.22,5.8,MAT.rust3,1.3,3.15,5.2,true); roofB.rotation.z=-.13; g.add(roofB);
+  g.add(box(.3,.18,5.8,MAT.darkMetal,.22,3.5,5.2));
+  /* nez de navette reconnaissable */
   const nose=new THREE.Mesh(new THREE.ConeGeometry(2.1,3.4,10), MAT.rust2);
   nose.rotation.x=Math.PI/2; nose.position.set(0,1.15,9.9); nose.castShadow=true; g.add(nose);
-  const noseRing=cyl(2.15,2.15,.5,10,MAT.plate,0,1.15,7.9,true); g.add(noseRing);
-  /* paroi avant (côté village, z-) autour de la porte */
-  const stern=box(4.2,3.6,.6,MAT.rust3,0,1.4,2.4,true); g.add(stern);
-  const engL=cyl(.55,.7,1.6,9,MAT.darkMetal,-1.4,1.3,8.2,true); engL.rotation.x=Math.PI/2; g.add(engL);
-  const engR=cyl(.55,.7,1.6,9,MAT.darkMetal,1.4,1.3,8.2,true); engR.rotation.x=Math.PI/2; g.add(engR);
+  g.add(cyl(2.15,2.15,.5,10,MAT.plate,0,1.15,7.9,true));
+  /* réacteurs hors service, fixés à la cloison arrière */
+  const engL=cyl(.55,.7,1.7,9,MAT.darkMetal,-1.55,1.15,8.55,true); engL.rotation.x=Math.PI/2; g.add(engL);
+  const engR=cyl(.55,.7,1.7,9,MAT.darkMetal,1.55,1.15,8.55,true); engR.rotation.x=Math.PI/2; g.add(engR);
+  g.add(cyl(.38,.5,.4,9,MAT.rust3,-1.55,1.15,9.5));
+  g.add(cyl(.38,.5,.4,9,MAT.rust3,1.55,1.15,9.5));
   /* ailes tordues */
-  const wingL=box(3.6,.24,2.2,MAT.rust3,-4.1,1.5,6.2,true); wingL.rotation.z=.5; wingL.rotation.y=.35; g.add(wingL);
-  const wingR=box(3.2,.22,2.0,MAT.rust1,4.2,.9,4.6,true); wingR.rotation.z=-.65; wingR.rotation.y=-.2; g.add(wingR);
-  /* antenne penchée */
+  const wingL=box(3.4,.22,2.0,MAT.rust3,-4.0,1.6,6.6,true); wingL.rotation.z=.42; wingL.rotation.y=.3; g.add(wingL);
+  const wingR=box(3.0,.2,1.8,MAT.rust1,3.95,1.0,4.6,true); wingR.rotation.z=-.58; wingR.rotation.y=-.18; g.add(wingR);
+  /* antenne penchée + parabole */
   const ant=cyl(.05,.07,3.4,6,MAT.darkMetal,3.1,3.4,7.2,true); ant.rotation.z=.5; g.add(ant);
   const dish=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),MAT.plate);
   dish.position.set(4.0,4.9,7.2); dish.rotation.x=1.2; g.add(dish);
-  /* câbles */
+  /* câbles souples le long du flanc ouest */
   const cableMat=new THREE.MeshLambertMaterial({color:0x2a2018});
   for(let i=0;i<3;i++){
-    const cb=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,3.6,5),cableMat);
-    cb.position.set(-2.6+i*.4,3.2,4+i*.9); cb.rotation.z=1.4+i*.2; g.add(cb);
+    const cb=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,3.4,5),cableMat);
+    cb.position.set(-2.62+i*.3,3.0,3.2+i*1.3); cb.rotation.z=1.38+i*.12; g.add(cb);
   }
-  /* bâche tendue au-dessus de la porte (sortie nord, vers le village) */
+  /* bâche tendue au-dessus de la porte nord */
   const tarp=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.0), MAT.cloth);
   tarp.position.set(0,3.2,1.4); tarp.rotation.x=.5; tarp.castShadow=true; g.add(tarp);
-  const pole1=cyl(.05,.05,2.6,6,MAT.wood,-1.6,1.3,1.2,true); g.add(pole1);
-  const pole2=cyl(.05,.05,2.6,6,MAT.wood,1.6,1.3,1.2,true); g.add(pole2);
-  /* intérieur : sol, lumières chaudes, mobilier */
-  const floorIn=box(4.4,.2,5.4,MAT.wood,0,.1,5.2); g.add(floorIn);
-  homeLamp=new THREE.PointLight(0xffb46a, .95, 9, 1.8); homeLamp.position.set(-1.2,2.6,5.6); scene.add(homeLamp);
-  /* couchage */
-  const bedBase=box(1.2,.3,2.0,MAT.wood,1.5,.35,6.5); g.add(bedBase);
-  const bedMat2=box(1.1,.16,1.9,MAT.cloth,1.5,.56,6.5); g.add(bedMat2);
-  addCIR(1.5,6.5,.75,-.5,1.4);
-  /* caisses, jerricans, chiffons */
-  g.add(box(.8,.8,.8,MAT.wood,-1.7,.6,6.9,true));
-  g.add(box(.6,.5,.6,MAT.wood,-1.2,.45,7.2,true));
-  const jer=cyl(.22,.26,.62,8,MAT.rust2,-1.9,.5,3.6,true); g.add(jer);
-  const jer2=cyl(.22,.26,.62,8,MAT.rust3,-1.55,.5,3.3,true); g.add(jer2);
-  addCIR(-1.7,6.9,.55,-.5,1.6);
-  addCIR(-1.7,3.5,.5,-.5,1.4);
-  /* établi bench (assemblage a4q7) */
-  const bench=box(1.6,.14,.8,MAT.wood,-1.3,1.0,4.0); g.add(bench);
+  g.add(cyl(.05,.05,2.6,6,MAT.wood,-1.6,1.3,1.2,true));
+  g.add(cyl(.05,.05,2.6,6,MAT.wood,1.6,1.3,1.2,true));
+  /* jerricans d'eau de part et d'autre de l'entrée (extérieur) */
+  g.add(cyl(.2,.24,.6,8,MAT.rust2,-2.55,.5,1.7,true));
+  g.add(cyl(.2,.24,.6,8,MAT.rust3,-2.3,.5,1.35,true));
+  addCIR(-2.45,1.55,.5,-.5,1.2);
+  /* --- INTÉRIEUR : sol bois, lampe centrale chaude --- */
+  g.add(box(4.5,.2,5.6,MAT.wood,0,.1,5.2));
+  g.add(box(1.5,.05,.7,MAT.cloth,0,.24,3.15));
+  homeLamp=new THREE.PointLight(0xffb46a,.95,9,1.8); homeLamp.position.set(0,2.45,5.2); scene.add(homeLamp);
+  g.add(cyl(.02,.02,.7,5,cableMat,0,2.95,5.2));
+  g.add(cyl(.3,.42,.3,8,MAT.darkMetal,0,2.6,5.2));
+  g.add(sph(.09,MAT.ember,0,2.44,5.2,8,6));
+  addCIR(0,5.2,.3,2.3,2.8);
+  /* ZONE SOMMEIL (angle nord-est) : couchage dressé contre le fond */
+  g.add(box(1.3,.8,.12,MAT.wood,1.5,.9,7.55,true));
+  g.add(box(1.2,.3,2.0,MAT.wood,1.5,.35,6.5));
+  g.add(box(1.1,.16,1.9,MAT.cloth,1.5,.56,6.5));
+  g.add(box(.8,.14,.45,MAT.cloth,1.5,.68,7.15));
+  g.add(box(1.24,.1,.8,MAT.rust3,1.5,.63,5.95));
+  addCIR(1.5,6.5,.8,-.5,1.4);
+  /* table de nuit + lanterne */
+  g.add(box(.55,.5,.55,MAT.wood,.55,.45,7.25,true));
+  g.add(cyl(.09,.11,.22,7,MAT.darkMetal,.55,.82,7.25));
+  g.add(sph(.07,MAT.ember,.55,.96,7.25,8,6));
+  addCIR(.55,7.25,.42,-.5,1.1);
+  /* ZONE RANGEMENT (angle nord-ouest) : étagère chargée, ordonnée */
+  g.add(cyl(.05,.05,2.1,6,MAT.wood,-2.02,1.05,7.42,true));
+  g.add(cyl(.05,.05,2.1,6,MAT.wood,-.98,1.05,7.42,true));
+  for(const sy of [.75,1.35,1.95]) g.add(box(1.14,.06,.42,MAT.wood,-1.5,sy,7.42));
+  g.add(box(.34,.3,.3,MAT.wood,-1.78,.93,7.42));
+  g.add(box(.3,.26,.3,MAT.wood,-1.28,.9,7.42));
+  g.add(cyl(.09,.11,.3,7,MAT.rust2,-1.5,1.55,7.42));
+  g.add(box(.34,.22,.26,MAT.plate,-1.62,2.1,7.42));
+  addCIR(-1.5,7.4,.55,-.5,2.3);
+  /* caisse de rations (quête a1q1) */
+  g.add(box(.7,.6,.5,MAT.plate,-1.6,.5,6.0));
+  g.add(box(.74,.07,.54,MAT.wood,-1.6,.84,6.0));
+  addCIR(-1.6,6.0,.5,-.5,1.2);
+  /* ZONE TRAVAIL (flanc ouest) : grand établi bench + étau + porte-outils */
+  g.add(box(1.6,.14,.8,MAT.wood,-1.3,1.0,4.0));
   for(const [bx,bz] of [[-1.9,3.7],[-.7,3.7],[-1.9,4.3],[-.7,4.3]])
     g.add(cyl(.06,.06,.94,6,MAT.wood,bx,.5,bz));
+  g.add(box(.22,.18,.18,MAT.darkMetal,-1.85,1.16,4.0));
+  g.add(box(.06,.8,1.5,MAT.wood,-2.06,1.75,4.0));
+  g.add(box(.07,.4,.06,MAT.darkMetal,-2.0,1.8,3.6));
+  g.add(box(.07,.34,.06,MAT.darkMetal,-2.0,1.8,4.15));
+  g.add(cyl(.04,.04,.42,6,MAT.darkMetal,-2.0,1.85,4.55));
   addCIR(-1.3,4.0,.85,-.5,1.6);
-  /* établi bench2 (manche a4q6) */
-  const bench2=box(1.2,.14,.7,MAT.wood,1.4,1.0,3.4); g.add(bench2);
+  /* ZONE TRAVAIL (flanc est) : petit établi bench2 + pièces + chiffon */
+  g.add(box(1.2,.14,.7,MAT.wood,1.4,1.0,3.4));
   for(const [bx,bz] of [[1.0,3.2],[1.8,3.2],[1.0,3.6],[1.8,3.6]])
     g.add(cyl(.05,.05,.9,6,MAT.wood,bx,.45,bz));
+  g.add(cyl(.08,.08,.2,7,MAT.darkMetal,1.2,1.17,3.3));
+  g.add(box(.24,.1,.16,MAT.plate,1.62,1.12,3.55));
+  g.add(box(.3,.04,.24,MAT.cloth,1.15,1.09,3.62));
   addCIR(1.4,3.4,.75,-.5,1.6);
-  /* outils */
-  g.add(cyl(.03,.03,.5,6,MAT.darkMetal,-1.0,1.3,4.0));
-  g.add(box(.3,.08,.2,MAT.darkMetal,-1.6,1.1,4.0));
-  /* caisse de rations */
-  const rat=box(.7,.6,.5,MAT.plate,-1.6,.5,6.0); g.add(rat);
-  addCIR(-1.6,6.0,.5,-.5,1.2);
-  /* plaque à réparer wreckfix (paroi est intérieure) */
+  g.add(box(.4,.03,.3,MAT.cloth,-.55,.22,4.7));
+  /* plaque à réparer wreckfix (paroi est intérieure, quête a1q9) */
   wreckfixMesh=box(.14,1.2,.9,MAT.rust3,2.02,1.5,5.2); g.add(wreckfixMesh);
-  /* murs de collision intérieurs + porte NORD (seule sortie, côté z=2.4) */
+  /* --- COLLISIONS : parois fixes, porte nord x=-0.95..0.95 (inchangées) --- */
   addW(-2.9,-2.1, 2.2, 8.2, -.6, 3.6);          /* ouest */
   addW(2.1, 2.9, 2.2, 8.2, -.6, 3.6);           /* est */
   addW(-2.9, -.95, 7.6, 8.3, -.6, 3.6);         /* fond arrière gauche */
   addW(.95, 2.9, 7.6, 8.3, -.6, 3.6);           /* fond arrière droit (nez) */
   addW(-2.9, -.95, 2.0, 2.8, -.6, 3.6);         /* face PORTE, gauche */
   addW(.95, 2.9, 2.0, 2.8, -.6, 3.6);           /* face PORTE, droite */
-  /* linteau de porte */
-  g.add(box(2.4,.4,.5,MAT.rust2,0,2.9,2.4,true));
 }
 function buildMound(){
   moundParts=[];
@@ -935,35 +976,55 @@ function buildMound(){
 function house(x,z,w,d,h,rot,style){
   const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot; scene.add(g);
   const wallM = style===0? MAT.brick : (style===1? MAT.rust2 : MAT.rust3);
-  const body=box(w,h,d,wallM,0,h/2,0,true); g.add(body);
-  /* toit : bâche ou tôle inclinée */
-  const roof=box(w+1.0,.16,d+1.0, style===2? MAT.plate : MAT.cloth, 0,h+.42,0,true);
-  roof.rotation.x=.06; g.add(roof);
-  const roof2=box(w+1.0,.14,d+1.0, style===2? MAT.rust2 : MAT.cloth, 0,h+.62,0,true);
-  roof2.rotation.x=-.05; roof2.rotation.z=.03; g.add(roof2);
-  /* porte déformée */
-  const door=box(.9,1.6,.1,MAT.wood,0,.8,d/2+.06,true); door.rotation.z=srange(-.08,.08); g.add(door);
-  /* fenêtre bâchée */
-  g.add(box(.7,.6,.08,MAT.cloth, w*.28, h*.62, d/2+.06));
-  /* cheminée artisanale + fumée */
+  /* corps plein + soubassement tôle + poteaux d'angle */
+  g.add(box(w,h,d,wallM,0,h/2,0,true));
+  g.add(box(w+.14,.34,d+.14,MAT.plate,0,.17,0,true));
+  for(const [px,pz] of [[-1,-1],[1,-1],[-1,1],[1,1]])
+    g.add(cyl(.07,.08,h,6,MAT.wood,px*(w/2-.02),h/2,pz*(d/2-.02),true));
+  /* toit distinct par style */
+  if(style===0){
+    const rp1=box(w*.78,.14,d+.9,MAT.plate,-w*.27,h+h*.3,0,true); rp1.rotation.z=.42; g.add(rp1);
+    const rp2=box(w*.78,.14,d+.9,MAT.rust2,w*.27,h+h*.3,0,true); rp2.rotation.z=-.42; g.add(rp2);
+    g.add(box(.16,.12,d+.9,MAT.darkMetal,0,h+h*.56,0));
+  } else if(style===1){
+    const rp=box(w+1.0,.16,d+.9,MAT.rust3,0,h+.38,0,true); rp.rotation.z=.07; g.add(rp);
+    const sol=box(1.0,.06,1.3,MAT.plate,w*.24,h+.6,-d*.18,true); sol.rotation.x=-.32; sol.rotation.z=.07; g.add(sol);
+  } else {
+    const tp=box(w+1.1,.14,d+1.0,MAT.cloth,0,h+.42,0,true); tp.rotation.z=-.05; tp.rotation.x=.04; g.add(tp);
+    for(let i=0;i<4;i++){
+      const st=new THREE.Mesh(new THREE.DodecahedronGeometry(.16,0),MAT.stone2);
+      st.position.set(-w*.4+i*w*.27, h+.5, d/2+.4); g.add(st);
+    }
+  }
+  /* porte encadrée (façade +d) */
+  g.add(box(.12,1.7,.14,MAT.wood,-.52,.85,d/2+.05,true));
+  g.add(box(.12,1.7,.14,MAT.wood,.52,.85,d/2+.05,true));
+  g.add(box(1.16,.14,.16,MAT.wood,0,1.72,d/2+.05,true));
+  const door=box(.9,1.6,.1,MAT.wood,0,.8,d/2+.09,true); door.rotation.z=srange(-.06,.06); g.add(door);
+  /* fenêtre encadrée, bâchée */
+  g.add(box(.84,.08,.12,MAT.wood,w*.26,h*.62+.34,d/2+.05));
+  g.add(box(.84,.08,.12,MAT.wood,w*.26,h*.62-.34,d/2+.05));
+  g.add(box(.7,.6,.08,MAT.cloth,w*.26,h*.62,d/2+.08));
+  /* cheminée artisanale (fumée du village) */
   if(style!==1){
-    const chim=box(.5,1.3,.5,MAT.brick, w*.3, h+.8, -d*.25, true); g.add(chim);
+    g.add(box(.5,1.3,.5,MAT.brick, w*.3, h+.8, -d*.25, true));
   }
   /* antenne / parabole cabossée */
   if(style!==0){
     const a=cyl(.04,.05,2.4,6,MAT.darkMetal, -w*.32, h+1.1, -d*.2, true);
-    a.rotation.z=srange(-.4,.4); g.add(a);
+    a.rotation.z=srange(-.35,.35); g.add(a);
     const dishM=new THREE.Mesh(new THREE.SphereGeometry(.42,10,7),MAT.plate);
     dishM.position.set(-w*.32, h+2.2, -d*.2); dishM.rotation.x=1.0; dishM.scale.z=.4; g.add(dishM);
   }
-  /* sacs de sable, bidons, pneus au pied */
+  /* sacs de sable alignés le long de la façade */
   for(let i=0;i<3;i++){
-    const sb=sph(.32,MAT.sandSm, w*.5*srand()-w*.25, .22, d/2+.5+srand()*.6, 8,6);
-    sb.scale.y=.7; g.add(sb);
+    const sb=sph(.3,MAT.sandSm, w*.5-.35-i*.62, .2, d/2+.42, 8,6);
+    sb.scale.y=.68; g.add(sb);
   }
-  const tire=new THREE.Mesh(new THREE.TorusGeometry(.4,.16,7,12), MAT.darkMetal);
-  tire.rotation.x=Math.PI/2; tire.position.set(w*.6,.16,d/2+.8); g.add(tire);
-  addCIR(x,z, Math.max(w,d)*.62, -.5, h+1);
+  /* bidon posé contre le pignon */
+  g.add(cyl(.22,.26,.55,8,MAT.rust2,-w*.5-.34,.28,d*.15,true));
+  /* collider orienté fidèle à l'emprise réelle */
+  addOBB(x,z, w/2+.12, d/2+.12, rot, -.5, h+1);
   return g;
 }
 function marketStall(x,z,rot,awningColor){
@@ -974,7 +1035,7 @@ function marketStall(x,z,rot,awningColor){
   const awn=new THREE.Mesh(new THREE.PlaneGeometry(2.8,1.7), new THREE.MeshLambertMaterial({color:awningColor,side:THREE.DoubleSide}));
   awn.position.set(0,1.9,.1); awn.rotation.x=-.42; awn.castShadow=true; g.add(awn);
   for(let i=0;i<4;i++)
-    g.add(box(.28,.2,.28,MAT.wood, srange(-1,1), 1.1, srange(-.35,.35)));
+    g.add(box(.28,.2,.28,MAT.wood, -.75+i*.5, 1.1, 0));
   addCIR(x,z,1.3,-.5,2.2);
   return g;
 }
@@ -998,7 +1059,7 @@ function buildVillage(){
   wellRoof.position.set(-4,2.3,-16); wellRoof.rotation.y=Math.PI/4; scene.add(wellRoof);
   addCIR(-4,-16,1.25,-.5,2.4);
   /* Comptoir de Jorvane : échoppe principale au nord de la place */
-  marketStall(0,-13.2, Math.PI, 0xb0803e);
+  marketStall(-2.4,-13.2, Math.PI, 0xb0803e);
   marketStall(-6.5,-15.5, .8, 0x9a5a3a);
   marketStall(7,-14.5, -.9, 0x7a6a9a);
   /* feu, câbles suspendus, lanternes */
@@ -1017,10 +1078,21 @@ function buildVillage(){
   /* épave-décor et panneaux */
   const sign=box(1.6,.8,.08,MAT.wood,2.2,1.6,-11.6); sign.rotation.y=-.3; scene.add(sign);
   addCIR(2.2,-11.6,.4,-.5,2);
-  /* tente rouge de la place (silhouette du marché) */
-  const tent=new THREE.Mesh(new THREE.ConeGeometry(2.2,1.8,7), new THREE.MeshLambertMaterial({color:0x9a4030}));
-  tent.position.set(-6.5,1.2,-15.5); tent.castShadow=true; scene.add(tent);
-  /* cheminées : fumée via particules légères (points) */
+  /* pile de pneus rangée près de l'atelier de Mira */
+  for(let i=0;i<3;i++){
+    const tire=new THREE.Mesh(new THREE.TorusGeometry(.4,.16,7,12), MAT.darkMetal);
+    tire.rotation.x=Math.PI/2; tire.position.set(9.2,.16+i*.3,-21.5); tire.castShadow=true; scene.add(tire);
+  }
+  addCIR(9.2,-21.5,.6,-.5,1.2);
+  /* deuxième câble suspendu au-dessus de la place */
+  const cat2=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,8,5), new THREE.MeshLambertMaterial({color:0x241c14}));
+  cat2.rotation.z=Math.PI/2; cat2.rotation.y=-.2; cat2.position.set(1,2.6,-19.5); scene.add(cat2);
+  /* traces d'huile et de suie au sol */
+  const stainMat=new THREE.MeshLambertMaterial({color:0x241a12,transparent:true,opacity:.45});
+  for(const [sx,sz,sr] of [[2.8,-12.5,.9],[-5.5,-17.8,1.1],[7.2,-17.5,.8]]){
+    const stain=new THREE.Mesh(new THREE.CircleGeometry(sr,12),stainMat);
+    stain.rotation.x=-Math.PI/2; stain.position.set(sx,.02,sz); scene.add(stain);
+  }
 }
 /* fumée du village */
 let smokePts=null;
@@ -1234,9 +1306,9 @@ function buildStairs(){
   const wr=box(.8,11.4,10.6,MAT.stone1,58+4.45,-5.4,-43.7); g.add(wr);
   addW(53.1,53.9,-48.8,-38.6,-12.2,1.2);
   addW(62.1,62.9,-48.8,-38.6,-12.2,1.2);
-  /* fond du puits derrière la dernière marche (sous le couloir) */
-  g.add(box(9,12,.8,MAT.stone1,58,-4.6,-38.4));
-  addW(53.4,62.6,-38.8,-38.0,-12.2,1.2);
+  /* fond du puits derrière la dernière marche (sous le couloir) ; seuil affleurant franchissable à pied */
+  g.add(box(9,10.8,.8,MAT.stone1,58,-5.2,-38.4));
+  addW(53.4,62.6,-38.8,-38.0,-12.2,-0.9);
   /* arches au-dessus de l'escalier (toutes les 3 marches) */
   for(let i=2;i<STAIR.n;i+=3){
     const z=STAIR.zTop-(i+.5)*STAIR.sd;
